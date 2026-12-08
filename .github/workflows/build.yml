@@ -2,14 +2,15 @@ name: Build
 
 on:
   push:
-    branches: [ "master", "main" ]
+    branches: [ master, main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -18,14 +19,22 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
 
-      - name: Build plugins
+      - name: Build
         run: ./gradlew makePluginsJson
 
-      - name: Deploy to builds branch
-        uses: JamesIves/github-pages-deploy-action@v4
+      - name: Upload plugins
+        uses: actions/upload-artifact@v4
         with:
-          branch: builds
-          folder: build/plugins
+          name: plugins
+          path: build/plugins.json
+
+      - name: Deploy to builds branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: builds
+          publish_dir: build/plugins
+          force_orphan: true
