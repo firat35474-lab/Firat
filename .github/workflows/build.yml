@@ -24,7 +24,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build plugins
-        rrn: ./gradlew make makePluginsJson
+        run: ./gradlew make makePluginsJson
 
       - name: Upload plugin files
         uses: actions/upload-artifact@v4
