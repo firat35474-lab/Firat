@@ -15,7 +15,7 @@ class IlkEklentiPlugin: Plugin() {
 
 class IlkSaglayici : MainAPI() {
     override var mainUrl = "https://example.com"
-    override var name = "Ilk Eklentim"
+    override var name = "Firat Film"
     override val hasMainPage = false
     override var lang = "tr"
     override val supportedTypes = setOf(TvType.Movie)
