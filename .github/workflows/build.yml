@@ -1,3 +1,4 @@
+
 name: Build
 
 on:
@@ -22,20 +23,14 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Build
-        run: ./gradlew makePluginsJson
+      - name: Build plugins
+        run: ./gradlew make
 
-      - name: Upload plugins
+      - name: Upload plugin files
         uses: actions/upload-artifact@v4
         with:
-          name: plugins
-          path: build/plugins.json
-
-      - name: Deploy to builds branch
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: builds
-          publish_dir: build
-          force_orphan: true
- 
+          name: firat-film
+          path: |
+            **/build/*.cs3
+            build/plugins.json
+          if-no-files-found: error
