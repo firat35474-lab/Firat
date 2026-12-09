@@ -46,16 +46,11 @@ subprojects {
             sourceCompatibility = JavaVersion.VERSION_1_8
             targetCompatibility = JavaVersion.VERSION_1_8
         }
-        tasks.matching { it.name.contains("Kotlin") }.configureEach {
-            try {
-                val method = this.javaClass.getMethod("getKotlinOptions")
-                val options = method.invoke(this)
-                val argsMethod = options.javaClass.getMethod("getFreeCompilerArgs")
-                @Suppress("UNCHECKED_CAST")
-                val args = argsMethod.invoke(options) as List<String>
-                val setArgsMethod = options.javaClass.getMethod("setFreeCompilerArgs", List::class.java)
-                setArgsMethod.invoke(options, args + "-Xskip-metadata-version-check")
-            } catch (_: Exception) {}
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+            compilerOptions {
+                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+                freeCompilerArgs.add("-Xskip-metadata-version-check")
+            }
         }
     }
 
