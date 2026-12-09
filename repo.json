@@ -1,6 +1,6 @@
 {
-  "name": "Firat Depo",
-  "description": "Kisisel CloudStream Depom",
+  "name": "Firat - CloudStream Eklenti Deposu",
+  "description": "Kisisel CloudStream 3 eklenti deposu.",
   "manifestVersion": 1,
   "pluginLists": [
     "https://githubusercontent.com"
