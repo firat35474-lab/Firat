@@ -6,6 +6,9 @@ on:
     branches: [ master, main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,11 +29,34 @@ jobs:
       - name: Build plugins
         run: ./gradlew make makePluginsJson
 
+      - name: Prepare repository
+        run: |
+          mkdir -p public
+          find . -type f -name "*.cs3" -not -path "./.git/*" -exec cp {} public/ \;
+          cp build/plugins.json public/plugins.json
+          cat > public/repo.json << 'EOF'
+          {
+            "name": "Firat Film",
+            "description": "Firat Film kişisel eklenti deposu",
+            "manifestVersion": 1,
+            "pluginLists": [
+              "https://raw.githubusercontent.com/firat35474-lab/Firat/builds/plugins.json"
+            ]
+          }
+          EOF
+          ls -la public
+          test -n "$(find public -name '*.cs3' -print -quit)"
+
       - name: Upload plugin files
         uses: actions/upload-artifact@v4
         with:
           name: firat-film
-          path: |
-            **/build/*.cs3
-            build/plugins.json
-          if-no-files-found: error
+          path: public/*
+
+      - name: Deploy to builds branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: builds
+          publish_dir: public
+          force_orphan: true
