@@ -3,6 +3,6 @@
   "description": "Kisisel CloudStream Depom",
   "manifestVersion": 1,
   "pluginLists": [
-    "https://jsdelivr.net"
+    "https://githubusercontent.com"
   ]
 }
