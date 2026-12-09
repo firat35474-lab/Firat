@@ -1,0 +1,8 @@
+{
+  "name": "Firat Depo",
+  "description": "Kisisel CloudStream Depom",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://githubusercontent.com"
+  ]
+}
