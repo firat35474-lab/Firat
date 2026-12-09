@@ -16,7 +16,7 @@ buildscript {
 
 allprojects {
     repositories {
-2        google()
+        google()
         mavenCentral()
         maven("https://jitpack.io")
     }
