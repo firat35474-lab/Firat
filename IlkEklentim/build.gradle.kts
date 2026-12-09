@@ -1,7 +1,7 @@
 version = 1
 
 cloudstream {
-    description = "Benim ilk CloudStream eklentim"
+  description = "TMDB üzerinden Türkçe film bilgileri ve fragmanları"
     authors = listOf("Firat")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")
