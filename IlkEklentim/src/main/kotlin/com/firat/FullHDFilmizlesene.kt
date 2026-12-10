@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 class FullHDFilmizlesene : MainAPI() {
 
-    override var mainUrl = "https://www.fullhdfilmizlesene.so"
+    override var mainUrl = "https://www.fullhdfilmizlesene.now"
     override var name = "Firat Film"
     override var lang = "tr"
     override val hasMainPage = true
