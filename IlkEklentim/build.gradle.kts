@@ -1,4 +1,4 @@
-version = 5
+version = 6
 
 cloudstream {
   description = "FullHDFilmizlesene üzerinden Türkçe film ve video içerikleri"
