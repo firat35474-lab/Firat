@@ -1,0 +1,8 @@
+{
+  "name": "Firat Film",
+  "description": "Firat Film kişisel eklenti deposu",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/firat35474-lab/Firat/builds/plugins.json"
+  ]
+}

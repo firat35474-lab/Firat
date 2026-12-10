@@ -1,0 +1,22 @@
+[
+    {
+        "fileHash": "sha256-da5f1654260fb2fd2b9e63d1389ee0afbec0dd09028f75aa38b685e3f5f54fe0",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/firat35474-lab/Firat",
+        "fileSize": 23595,
+        "status": 1,
+        "language": "tr",
+        "authors": [
+            "Firat"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 11,
+        "internalName": "IlkEklentim",
+        "description": "FullHDFilmizlesene \u00fczerinden T\u00fcrk\u00e7e film ve video i\u00e7erikleri",
+        "url": "https://raw.githubusercontent.com/firat35474-lab/Firat/builds/IlkEklentim.cs3",
+        "name": "IlkEklentim"
+    }
+]
