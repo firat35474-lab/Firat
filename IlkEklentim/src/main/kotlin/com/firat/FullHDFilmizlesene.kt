@@ -316,21 +316,25 @@ class FullHDFilmizlesene : MainAPI() {
     ): Boolean {
 
         return try {
+            val rapidReferer = if (url.contains("rapidvid.net")) {
+                "https://rapidvid.net/"
+            } else {
+                "https://rapidvid.org/"
+            }
+
             val html = app.get(
                 url,
                 headers = mapOf(
                     "User-Agent" to userAgent,
-                    "Referer" to "$mainUrl/"
+                    "Referer" to rapidReferer
                 )
             ).text
 
             var found = false
 
-            val p8Pattern = Regex(
+            val p8Token = Regex(
                 """window\._p8\s*=\s*['"]([^'"]+)['"]"""
-            )
-
-            val p8Token = p8Pattern.find(html)?.groupValues?.get(1)
+            ).find(html)?.groupValues?.get(1)
 
             if (!p8Token.isNullOrBlank()) {
 
@@ -360,9 +364,9 @@ class FullHDFilmizlesene : MainAPI() {
                                     url = stream,
                                     type = ExtractorLinkType.M3U8
                                 ) {
-                                    this.referer = url
+                                    this.referer = rapidReferer
                                     this.headers = mapOf(
-                                        "Referer" to url,
+                                        "Referer" to rapidReferer,
                                         "User-Agent" to userAgent
                                     )
                                 }
@@ -374,12 +378,11 @@ class FullHDFilmizlesene : MainAPI() {
             }
 
             if (!found) {
-                val legacyPattern = Regex(
+                val avPattern = Regex(
                     """"?file"?\s*:\s*av\(['"]([^'"]+)['"]\)"""
                 )
 
-                val token = legacyPattern.find(html)
-                    ?.groupValues?.get(1)
+                val token = avPattern.find(html)?.groupValues?.get(1)
 
                 if (!token.isNullOrBlank()) {
                     val stream = decryptRapidvid(token)
@@ -392,9 +395,9 @@ class FullHDFilmizlesene : MainAPI() {
                                 url = stream,
                                 type = ExtractorLinkType.M3U8
                             ) {
-                                this.referer = url
+                                this.referer = rapidReferer
                                 this.headers = mapOf(
-                                    "Referer" to url,
+                                    "Referer" to rapidReferer,
                                     "User-Agent" to userAgent
                                 )
                             }
