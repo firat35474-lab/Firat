@@ -29,9 +29,11 @@ class FullHDFilmizlesene : MainAPI() {
         request: MainPageRequest
     ): HomePageResponse {
         val document = app.get("${request.data}$page").document
+
         val movies = document.select("li.film").mapNotNull {
             it.toSearchResult()
         }
+
         return newHomePageResponse(request.name, movies)
     }
 
@@ -49,6 +51,7 @@ class FullHDFilmizlesene : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val document = app.get("$mainUrl/arama/${query}").document
+
         return document.select("li.film").mapNotNull {
             it.toSearchResult()
         }
@@ -68,7 +71,9 @@ class FullHDFilmizlesene : MainAPI() {
             ?.text()?.split(" ")?.firstOrNull()?.toIntOrNull()
 
         val description = document.selectFirst("div.ozet-ic > p")?.text()
-        val tags = document.select("a[rel='category tag']").map { it.text() }
+
+        val tags = document.select("a[rel='category tag']")
+            .map { it.text() }
 
         val rating = document.selectFirst("div.puanx-puan")
             ?.text()?.split(" ")?.lastOrNull()
@@ -94,80 +99,96 @@ class FullHDFilmizlesene : MainAPI() {
     ): Boolean {
 
         val document = app.get(data).document
-
-        val script = document.select("script")
-            .firstOrNull { it.data().isNotEmpty() }
-            ?.data() ?: return false
-
-        val scxData = Regex("scx = (.*?);")
-            .find(script)?.groupValues?.get(1) ?: return false
-
-        val json = JSONObject(scxData)
-
-        val keys = listOf(
-            "atom", "advid", "advidprox", "proton",
-            "fast", "fastly", "tr", "en"
-        )
-
         var found = false
 
-        for (key in keys) {
-            val sx = json.optJSONObject(key)
-                ?.optJSONObject("sx") ?: continue
+        val scripts = document.select("script")
 
-            val t = sx.opt("t") ?: continue
+        for (script in scripts) {
 
-            val encodedLinks = when (t) {
-                is org.json.JSONArray ->
-                    (0 until t.length()).map { t.optString(it) }
-
-                is JSONObject ->
-                    t.keys().asSequence().map { t.optString(it) }.toList()
-
-                else -> emptyList()
+            val scriptText = script.data().ifBlank {
+                script.html()
             }
 
-            for (encoded in encodedLinks) {
-                try {
-                    val decodedRot = encoded.map { c ->
-                        when (c) {
-                            in 'a'..'z' ->
-                                ((c - 'a' + 13) % 26 + 'a'.code).toChar()
+            val scxData = Regex(
+                """scx\s*=\s*(\{.*?});""",
+                setOf(RegexOption.DOT_MATCHES_ALL)
+            ).find(scriptText)?.groupValues?.get(1) ?: continue
 
-                            in 'A'..'Z' ->
-                                ((c - 'A' + 13) % 26 + 'A'.code).toChar()
+            val json = try {
+                JSONObject(scxData)
+            } catch (_: Exception) {
+                continue
+            }
 
-                            else -> c
+            val keys = listOf(
+                "atom", "advid", "advidprox", "proton",
+                "fast", "fastly", "tr", "en"
+            )
+
+            for (key in keys) {
+
+                val sx = json.optJSONObject(key)
+                    ?.optJSONObject("sx") ?: continue
+
+                val t = sx.opt("t") ?: continue
+
+                val encodedLinks = when (t) {
+                    is org.json.JSONArray ->
+                        (0 until t.length()).map { t.optString(it) }
+
+                    is JSONObject ->
+                        t.keys().asSequence()
+                            .map { t.optString(it) }
+                            .toList()
+
+                    else -> emptyList()
+                }
+
+                for (encoded in encodedLinks) {
+                    try {
+
+                        val decodedRot = encoded.map { c ->
+                            when (c) {
+                                in 'a'..'z' ->
+                                    ((c - 'a' + 13) % 26 + 'a'.code).toChar()
+
+                                in 'A'..'Z' ->
+                                    ((c - 'A' + 13) % 26 + 'A'.code).toChar()
+
+                                else -> c
+                            }
+                        }.joinToString("")
+
+                        val finalUrl = String(
+                            android.util.Base64.decode(
+                                decodedRot,
+                                android.util.Base64.DEFAULT
+                            )
+                        )
+
+                        if (!finalUrl.startsWith("http")) {
+                            continue
                         }
-                    }.joinToString("")
 
-                    val finalUrl = String(
-                        android.util.Base64.decode(
-                            decodedRot,
-                            android.util.Base64.DEFAULT
-                        )
-                    )
+                        val extractorUrl =
+                            if (finalUrl.contains("turbo.imgz.me")) {
+                                "$key||$finalUrl"
+                            } else {
+                                finalUrl
+                            }
 
-                    if (finalUrl.contains("turbo.imgz.me")) {
                         loadExtractor(
-                            "$key||$finalUrl",
+                            extractorUrl,
                             "$mainUrl/",
                             subtitleCallback,
                             callback
                         )
-                    } else {
-                        loadExtractor(
-                            finalUrl,
-                            "$mainUrl/",
-                            subtitleCallback,
-                            callback
-                        )
+
+                        found = true
+
+                    } catch (_: Exception) {
+                        continue
                     }
-
-                    found = true
-
-                } catch (_: Exception) {
-                    continue
                 }
             }
         }
