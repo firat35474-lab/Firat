@@ -7,6 +7,7 @@ import org.jsoup.nodes.Element
 import org.json.JSONObject
 
 class FullHDFilmizlesene : MainAPI() {
+
     override var mainUrl = "https://www.fullhdfilmizlesene.so"
     override var name = "Firat Film"
     override var lang = "tr"
@@ -16,7 +17,7 @@ class FullHDFilmizlesene : MainAPI() {
 
     override val mainPage = mainPageOf(
         "$mainUrl/en-cok-izlenen-filmler-izle-hd/" to "En Çok İzlenenler",
-        "$mainUrl/filmizle/imdb-puani-yuksek-filmler-izle-1/" to "IMDB Puanı Yüksek",
+        "$mainUrl/filmizle/imdb-puani-yuksek-filmler-izle-1/" to "IMDB Puanı Yüksek Filmler",
         "$mainUrl/filmizle/aksiyon-filmler-izle-1/" to "Aksiyon",
         "$mainUrl/filmizle/bilim-kurgu-filmleri-izle-1/" to "Bilim Kurgu",
         "$mainUrl/filmizle/gerilim-filmleri-izle-3/" to "Gerilim",
@@ -55,16 +56,23 @@ class FullHDFilmizlesene : MainAPI() {
 
     override suspend fun load(url: String): LoadResponse? {
         val document = app.get(url).document
+
         val title = document.selectFirst("div[class=izle-titles]")
             ?.text()?.trim() ?: return null
 
-        val poster = fixUrlNull(document.selectFirst("div img")?.attr("data-src"))
+        val poster = fixUrlNull(
+            document.selectFirst("div img")?.attr("data-src")
+        )
+
         val year = document.selectFirst("div.dd a.category")
             ?.text()?.split(" ")?.firstOrNull()?.toIntOrNull()
+
         val description = document.selectFirst("div.ozet-ic > p")?.text()
         val tags = document.select("a[rel='category tag']").map { it.text() }
+
         val rating = document.selectFirst("div.puanx-puan")
             ?.text()?.split(" ")?.lastOrNull()
+
         val duration = document.selectFirst("span.sure")
             ?.text()?.split(" ")?.firstOrNull()?.toIntOrNull()
 
@@ -84,56 +92,86 @@ class FullHDFilmizlesene : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+
         val document = app.get(data).document
+
         val script = document.select("script")
-            .firstOrNull { it.data().isNotEmpty() }?.data() ?: return false
+            .firstOrNull { it.data().isNotEmpty() }
+            ?.data() ?: return false
 
         val scxData = Regex("scx = (.*?);")
             .find(script)?.groupValues?.get(1) ?: return false
 
         val json = JSONObject(scxData)
-        val keys = listOf("atom", "advid", "advidprox", "proton", "fast", "fastly", "tr", "en")
+
+        val keys = listOf(
+            "atom", "advid", "advidprox", "proton",
+            "fast", "fastly", "tr", "en"
+        )
+
         var found = false
 
         for (key in keys) {
-            val sx = json.optJSONObject(key)?.optJSONObject("sx") ?: continue
+            val sx = json.optJSONObject(key)
+                ?.optJSONObject("sx") ?: continue
+
             val t = sx.opt("t") ?: continue
 
             val encodedLinks = when (t) {
-                is org.json.JSONArray -> (0 until t.length()).map { t.optString(it) }
-                is JSONObject -> t.keys().asSequence().map { t.optString(it) }.toList()
+                is org.json.JSONArray ->
+                    (0 until t.length()).map { t.optString(it) }
+
+                is JSONObject ->
+                    t.keys().asSequence().map { t.optString(it) }.toList()
+
                 else -> emptyList()
             }
 
             for (encoded in encodedLinks) {
                 try {
-                    val rot = encoded.reversed().map { c ->
+                    val decodedRot = encoded.map { c ->
                         when (c) {
-                            in 'a'..'z' -> ((c - 'a' + 13) % 26 + 'a'.code).toChar()
-                            in 'A'..'Z' -> ((c - 'A' + 13) % 26 + 'A'.code).toChar()
+                            in 'a'..'z' ->
+                                ((c - 'a' + 13) % 26 + 'a'.code).toChar()
+
+                            in 'A'..'Z' ->
+                                ((c - 'A' + 13) % 26 + 'A'.code).toChar()
+
                             else -> c
                         }
                     }.joinToString("")
 
-                    val decoded = String(
-                        android.util.Base64.decode(rot, android.util.Base64.DEFAULT)
-                    )
-
-                    val shifted = decoded.mapIndexed { i, c ->
-                        (c.code - ("K9L"[i % 3].code % 5 + 1)).toChar()
-                    }.joinToString("")
-
                     val finalUrl = String(
-                        android.util.Base64.decode(shifted, android.util.Base64.DEFAULT)
+                        android.util.Base64.decode(
+                            decodedRot,
+                            android.util.Base64.DEFAULT
+                        )
                     )
 
-                    loadExtractor(finalUrl, "$mainUrl/", subtitleCallback, callback)
+                    if (finalUrl.contains("turbo.imgz.me")) {
+                        loadExtractor(
+                            "$key||$finalUrl",
+                            "$mainUrl/",
+                            subtitleCallback,
+                            callback
+                        )
+                    } else {
+                        loadExtractor(
+                            finalUrl,
+                            "$mainUrl/",
+                            subtitleCallback,
+                            callback
+                        )
+                    }
+
                     found = true
+
                 } catch (_: Exception) {
                     continue
                 }
             }
         }
+
         return found
     }
 }
