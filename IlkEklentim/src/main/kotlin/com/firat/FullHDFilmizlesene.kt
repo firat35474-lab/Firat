@@ -20,9 +20,18 @@ data class AutocompleteItem(
     @JsonProperty("prefix") val prefix: String? = null
 )
 
+data class RapidCaption(
+    @JsonProperty("kind") val kind: String? = null,
+    @JsonProperty("file") val file: String? = null,
+    @JsonProperty("label") val label: String? = null
+)
+
 data class RapidPayload(
+    @JsonProperty("m") val m: String? = null,
+    @JsonProperty("i") val i: String? = null,
     @JsonProperty("cm") val cm: String? = null,
-    @JsonProperty("tm") val tm: String? = null
+    @JsonProperty("tm") val tm: String? = null,
+    @JsonProperty("ct") val ct: List<RapidCaption>? = null
 )
 
 class FullHDFilmizlesene : MainAPI() {
@@ -316,22 +325,19 @@ class FullHDFilmizlesene : MainAPI() {
     ): Boolean {
 
         return try {
-            val rapidReferer = if (url.contains("rapidvid.net")) {
-                "https://rapidvid.net/"
-            } else {
-                "https://rapidvid.org/"
-            }
 
+            // RapidVid sayfasına ana sitenin Referer bilgisi gönderilir.
             val html = app.get(
                 url,
                 headers = mapOf(
                     "User-Agent" to userAgent,
-                    "Referer" to rapidReferer
+                    "Referer" to "$mainUrl/"
                 )
             ).text
 
             var found = false
 
+            // Yeni RapidVid JSON sistemi
             val p8Token = Regex(
                 """window\._p8\s*=\s*['"]([^'"]+)['"]"""
             ).find(html)?.groupValues?.get(1)
@@ -352,6 +358,8 @@ class FullHDFilmizlesene : MainAPI() {
                         payload?.tm
                     ).distinct()
 
+                    val streamReferer = "https://rapidvid.org/"
+
                     for ((index, stream) in streams.withIndex()) {
                         if (stream.startsWith("http")) {
                             callback(
@@ -364,9 +372,9 @@ class FullHDFilmizlesene : MainAPI() {
                                     url = stream,
                                     type = ExtractorLinkType.M3U8
                                 ) {
-                                    this.referer = rapidReferer
+                                    this.referer = streamReferer
                                     this.headers = mapOf(
-                                        "Referer" to rapidReferer,
+                                        "Referer" to streamReferer,
                                         "User-Agent" to userAgent
                                     )
                                 }
@@ -374,20 +382,39 @@ class FullHDFilmizlesene : MainAPI() {
                             found = true
                         }
                     }
+
+                    // JSON içindeki altyazılar
+                    for (caption in payload?.ct.orEmpty()) {
+                        val file = caption.file?.replace("\\/", "/")
+
+                        if (!file.isNullOrBlank()) {
+                            subtitleCallback(
+                                SubtitleFile(
+                                    lang = caption.label?.trim() ?: "Türkçe",
+                                    url = file
+                                )
+                            )
+                        }
+                    }
                 }
             }
 
+            // Eski RapidVid av(...) sistemi
             if (!found) {
+
                 val avPattern = Regex(
-                    """["']?file["']?\s*:\s*(?:av|_)\s*\(\s*['"]([^'"]+)['"]\s*\)"""
+                    """"?file"?\s*:\s*av\(['"]([^'"]+)['"]\)"""
                 )
 
                 val token = avPattern.find(html)?.groupValues?.get(1)
 
                 if (!token.isNullOrBlank()) {
+
                     val stream = decryptRapidvid(token)
 
                     if (stream.startsWith("http")) {
+                        val streamReferer = "https://rapidvid.org/"
+
                         callback(
                             newExtractorLink(
                                 source = "RapidVid",
@@ -395,18 +422,20 @@ class FullHDFilmizlesene : MainAPI() {
                                 url = stream,
                                 type = ExtractorLinkType.M3U8
                             ) {
-                                this.referer = rapidReferer
+                                this.referer = streamReferer
                                 this.headers = mapOf(
-                                    "Referer" to rapidReferer,
+                                    "Referer" to streamReferer,
                                     "User-Agent" to userAgent
                                 )
                             }
                         )
+
                         found = true
                     }
                 }
             }
 
+            // Altyazı yedeği
             val tracksPattern = Regex(
                 """jwSetup\.tracks\s*=\s*(\[.+?\]);""",
                 RegexOption.DOT_MATCHES_ALL
@@ -445,12 +474,16 @@ class FullHDFilmizlesene : MainAPI() {
 
         val html = app.get(
             data,
-            headers = mapOf("User-Agent" to userAgent)
+            headers = mapOf(
+                "User-Agent" to userAgent,
+                "Referer" to "$mainUrl/"
+            )
         ).text
 
         val document = Jsoup.parse(html, data)
         val candidates = mutableListOf<String>()
 
+        // Sayfadaki iframe bağlantıları
         for (iframe in document.select("iframe")) {
             val src = iframe.attr("data-src")
                 .ifBlank { iframe.attr("src") }
@@ -462,6 +495,7 @@ class FullHDFilmizlesene : MainAPI() {
             }
         }
 
+        // Gizlenmiş SCX bağlantıları
         candidates.addAll(extractScxUrls(html))
 
         var found = false
