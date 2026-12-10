@@ -379,7 +379,7 @@ class FullHDFilmizlesene : MainAPI() {
 
             if (!found) {
                 val avPattern = Regex(
-                    """"?file"?\s*:\s*av\(['"]([^'"]+)['"]\)"""
+                    """["']?file["']?\s*:\s*(?:av|_)\s*\(\s*['"]([^'"]+)['"]\s*\)"""
                 )
 
                 val token = avPattern.find(html)?.groupValues?.get(1)
