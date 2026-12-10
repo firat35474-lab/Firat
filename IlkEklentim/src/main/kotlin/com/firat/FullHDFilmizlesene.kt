@@ -1,218 +1,498 @@
+
 package com.firat
 
-import android.util.Log
 import android.util.Base64
-import org.jsoup.nodes.Element
-import org.jsoup.nodes.Document
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
-import com.lagradost.cloudstream3.LoadResponse.Companion.addTrailer
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import org.jsoup.Jsoup
+import java.util.regex.Pattern
+
+data class AutocompleteItem(
+    @JsonProperty("baslik") val baslik: String? = null,
+    @JsonProperty("altbaslik") val altbaslik: String? = null,
+    @JsonProperty("dizilink") val dizilink: String? = null,
+    @JsonProperty("vidresim") val vidresim: String? = null,
+    @JsonProperty("yil") val yil: String? = null,
+    @JsonProperty("prefix") val prefix: String? = null
+)
+
+data class RapidPayload(
+    @JsonProperty("cm") val cm: String? = null,
+    @JsonProperty("tm") val tm: String? = null
+)
 
 class FullHDFilmizlesene : MainAPI() {
-    override var mainUrl              = "https://www.fullhdfilmizlesene.now"
-    override var name                 = "FullHDFilmizlesene"
-    override val hasMainPage          = true
-    override var lang                 = "tr"
-    override val hasQuickSearch       = false
-    override val supportedTypes       = setOf(TvType.Movie)
+
+    override var mainUrl = "https://www.fullhdfilmizlesene.now"
+    override var name = "Firat Film"
+    override var lang = "tr"
+    override val hasMainPage = true
+    override val hasQuickSearch = true
+    override val supportedTypes = setOf(TvType.Movie)
+
+    private val userAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+
+    private val mapper = jacksonObjectMapper()
 
     override val mainPage = mainPageOf(
-        "${mainUrl}/en-cok-izlenen-filmler/"              to "En Çok İzlenen Filmler",
-        "${mainUrl}/filmizle/imdb-puani-yuksek-filmler/"  to "IMDB Puanı Yüksek Filmler",
-        "${mainUrl}/filmizle/turkce-dublaj-filmler-1/"    to "Türkçe Dublaj Filmler",
-        "${mainUrl}/filmizle/turkce-altyazili-filmler-1/" to "Türkçe Altyazılı Filmler",
-        "${mainUrl}/filmizle/aile-filmleri/"              to "Aile Filmleri",
-        "${mainUrl}/filmizle/aksiyon-filmleri/"           to "Aksiyon Filmleri",
-        "${mainUrl}/filmizle/animasyon-filmleri-izle/"    to "Animasyon Filmleri",
-        "${mainUrl}/filmizle/belgesel-filmleri/"          to "Belgeseller",
-        "${mainUrl}/filmizle/bilim-kurgu-filmleri/"       to "Bilim Kurgu Filmleri",
-        "${mainUrl}/filmizle/bluray-filmler/"             to "Blu Ray Filmler",
-        "${mainUrl}/filmizle/cizgi-filmler/"              to "Çizgi Filmler",
-        "${mainUrl}/filmizle/dram-filmler-izle/"          to "Dram Filmleri",
-        "${mainUrl}/filmizle/fantastik-filmler/"          to "Fantastik Filmler",
-        "${mainUrl}/filmizle/gerilim-filmleri/"           to "Gerilim Filmleri",
-        "${mainUrl}/filmizle/gizem-filmleri/"             to "Gizem Filmleri",
-        "${mainUrl}/filmizle/hint-filmleri/"              to "Hint Filmleri",
-        "${mainUrl}/filmizle/komedi-filmleri/"            to "Komedi Filmleri",
-        "${mainUrl}/filmizle/korku-filmleri/"             to "Korku Filmleri",
-        "${mainUrl}/filmizle/macera-filmleri-izle-1/"     to "Macera Filmleri",
-        "${mainUrl}/filmizle/muzikal-filmler/"            to "Müzikal Filmler",
-        "${mainUrl}/filmizle/polisiye-filmleri/"          to "Polisiye Filmleri",
-        "${mainUrl}/filmizle/psikolojik-filmler/"         to "Psikolojik Filmler",
-        "${mainUrl}/filmizle/romantik-filmler/"           to "Romantik Filmler",
-        "${mainUrl}/filmizle/savas-filmleri/"             to "Savaş Filmleri",
-        "${mainUrl}/filmizle/suc-filmleri/"               to "Suç Filmleri",
-        "${mainUrl}/filmizle/tarih-filmleri/"             to "Tarih Filmleri",
-        "${mainUrl}/filmizle/western-filmler/"            to "Western Filmler",
-        "${mainUrl}/filmizle/yerli-filmler/"              to "Yerli Filmler"
+        "${mainUrl}/" to "Son Eklenen Filmler",
+        "${mainUrl}/en-cok-izlenen-filmler/" to "En Çok İzlenen Filmler",
+        "${mainUrl}/filmizle/turkce-dublaj-filmler-1/" to "Türkçe Dublaj",
+        "${mainUrl}/filmizle/turkce-altyazili-filmler-1/" to "Türkçe Altyazılı",
+        "${mainUrl}/filmizle/aksiyon-filmleri/" to "Aksiyon",
+        "${mainUrl}/filmizle/korku-filmleri/" to "Korku",
+        "${mainUrl}/filmizle/komedi-filmleri/" to "Komedi"
     )
 
-    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val document = app.get("${request.data}${page}").document
-        val home     = document.select("li.film").mapNotNull { it.toSearchResult() }
+    override suspend fun getMainPage(
+        page: Int,
+        request: MainPageRequest
+    ): HomePageResponse {
 
-        return newHomePageResponse(request.name, home)
+        val base = request.data.removeSuffix("/")
+        val target = if (page <= 1) {
+            request.data
+        } else {
+            "$base/$page"
+        }
+
+        val document = app.get(
+            target,
+            headers = mapOf("User-Agent" to userAgent)
+        ).document
+
+        val results = document.select(
+            ".list li.film, ul.film-list li, li.film, div.film"
+        ).mapNotNull { parseCard(it) }.distinctBy { it.url }
+
+        return newHomePageResponse(request.name, results)
     }
 
-    private fun Element.toSearchResult(): SearchResponse? {
-        val title     = this.selectFirst("span.film-title")?.text() ?: return null
-        val href      = fixUrlNull(this.selectFirst("a")?.attr("href")) ?: return null
-        val posterUrl = fixUrlNull(this.selectFirst("img")?.attr("data-src"))
+    private fun parseCard(element: Element): SearchResponse? {
 
-        return newMovieSearchResponse(title, href, TvType.Movie) { this.posterUrl = posterUrl }
+        val link = element.selectFirst("a.tt")
+            ?: element.selectFirst("a[href*='/film/']")
+            ?: element.selectFirst("a")
+            ?: return null
+
+        val href = fixUrlNull(link.attr("href")) ?: return null
+
+        val turkishTitle =
+            element.selectFirst("span.film-title")?.text()?.trim()
+
+        val originalTitle =
+            element.selectFirst("span.kt")?.text()?.trim()
+
+        val rawTitle = link.text().trim()
+
+        val title = when {
+            !turkishTitle.isNullOrBlank() &&
+                !originalTitle.isNullOrBlank() &&
+                !turkishTitle.equals(originalTitle, true) ->
+                "$turkishTitle - $originalTitle"
+
+            !turkishTitle.isNullOrBlank() -> turkishTitle
+
+            rawTitle.isNotBlank() ->
+                rawTitle.replace(" izle", "").trim()
+
+            else -> return null
+        }
+
+        val img = element.selectFirst("picture img")
+            ?: element.selectFirst("img")
+
+        val poster = fixUrlNull(
+            img?.attr("data-src")?.takeIf { it.isNotBlank() }
+                ?: img?.attr("data-original")?.takeIf { it.isNotBlank() }
+                ?: img?.attr("src")?.takeIf { it.isNotBlank() }
+        )
+
+        val year = element.selectFirst("span.film-yil")
+            ?.text()?.filter { it.isDigit() }
+            ?.take(4)?.toIntOrNull()
+
+        return newMovieSearchResponse(title, href, TvType.Movie) {
+            this.posterUrl = poster
+            this.year = year
+        }
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        val document = app.get("${mainUrl}/arama/${query}").document
 
-        return document.select("li.film").mapNotNull { it.toSearchResult() }
+        val searchUrl =
+            "$mainUrl/autocomplete/q.php?q=${query.trim().replace(" ", "+")}&callback="
+
+        val response = app.get(
+            searchUrl,
+            headers = mapOf(
+                "User-Agent" to userAgent,
+                "Referer" to "$mainUrl/"
+            )
+        ).parsedSafe<List<AutocompleteItem>>()
+
+        if (!response.isNullOrEmpty()) {
+            return response.mapNotNull { item ->
+
+                val slug = item.dizilink?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+
+                val prefix = item.prefix?.takeIf { it.isNotBlank() } ?: "film"
+                val url = fixUrl("/$prefix/$slug/")
+
+                val title = when {
+                    !item.baslik.isNullOrBlank() &&
+                        !item.altbaslik.isNullOrBlank() ->
+                        "${item.baslik} (${item.altbaslik})"
+
+                    !item.baslik.isNullOrBlank() -> item.baslik
+
+                    else -> return@mapNotNull null
+                }
+
+                newMovieSearchResponse(title, url, TvType.Movie) {
+                    this.posterUrl = fixUrlNull(item.vidresim)
+                    this.year = item.yil?.filter { it.isDigit() }
+                        ?.take(4)?.toIntOrNull()
+                }
+            }
+        }
+
+        val document = app.get(
+            "$mainUrl/arama/${query}",
+            headers = mapOf("User-Agent" to userAgent)
+        ).document
+
+        return document.select("li.film, div.film")
+            .mapNotNull { parseCard(it) }
     }
 
-    override suspend fun quickSearch(query: String): List<SearchResponse> = search(query)
+    override suspend fun quickSearch(query: String): List<SearchResponse> {
+        return search(query)
+    }
 
     override suspend fun load(url: String): LoadResponse? {
-        val document = app.get(url).document
 
-        val title           = document.selectFirst("div[class=izle-titles]")?.text()?.trim() ?: return null
-        val poster          = fixUrlNull(document.selectFirst("div img")?.attr("data-src"))
-        val year            = document.selectFirst("div.dd a.category")?.text()?.split(" ")?.get(0)?.trim()?.toIntOrNull()
-        val description     = document.selectFirst("div.ozet-ic > p")?.text()?.trim()
-        val tags            = document.select("a[rel='category tag']").map { it.text() }
-        val rating          = document.selectFirst("div.puanx-puan")?.text()?.split(" ")?.last()
-        val duration        = document.selectFirst("span.sure")?.text()?.split(" ")?.get(0)?.trim()?.toIntOrNull()
-        val trailer         = Regex("""embedUrl": "(.*)"""").find(document.html())?.groupValues?.get(1)
-        val actors          = document.select("div.film-info ul li:nth-child(2) a > span").map {
-            Actor(it.text())
-        }
+        val document = app.get(
+            url,
+            headers = mapOf("User-Agent" to userAgent)
+        ).document
 
+        val title = document.selectFirst(
+            "h1.film-title, h1, div.izle-titles"
+        )?.text()?.trim() ?: return null
 
-        val recommendations = document.selectXpath("//div[span[text()='Benzer Filmler']]/following-sibling::section/ul/li").mapNotNull {
-            val recName      = it.selectFirst("span.film-title")?.text() ?: return@mapNotNull null
-            val recHref      = fixUrlNull(it.selectFirst("a")?.attr("href")) ?: return@mapNotNull null
-            val recPosterUrl = fixUrlNull(it.selectFirst("img")?.attr("data-src"))
-            newMovieSearchResponse(recName, recHref, TvType.Movie) {
-                this.posterUrl = recPosterUrl
-            }
-        }
+        val poster = fixUrlNull(
+            document.selectFirst("meta[property='og:image']")?.attr("content")
+                ?: document.selectFirst("div.film-afis img, img.afis")
+                    ?.let {
+                        it.attr("data-src").ifBlank {
+                            it.attr("src")
+                        }
+                    }
+                ?: document.selectFirst("div img")?.let {
+                    it.attr("data-src").ifBlank { it.attr("src") }
+                }
+        )
 
-        return newMovieLoadResponse(title, url, TvType.Movie, url) {
-            this.posterUrl       = poster
-            this.year            = year
-            this.plot            = description
-            this.tags            = tags
-            this.score           = Score.from10(rating)
-            this.duration        = duration
-            this.recommendations = recommendations
-            addActors(actors)
-            addTrailer(trailer)
+        val description = document.selectFirst(
+            ".ozet-ic, .film-ozeti, div.film-ozet, div.ozet"
+        )?.text()?.trim()
+            ?: document.selectFirst("meta[property='og:description']")
+                ?.attr("content")
+
+        val year = Regex("""\b(19|20)\d{2}\b""")
+            .find(document.text())?.value?.toIntOrNull()
+
+        val rating = document.selectFirst(
+            ".imdb, span.imdb, .puanx-puan"
+        )?.text()?.trim()
+
+        val tags = document.select(
+            "a[rel='category tag'], div.film-tur a"
+        ).map { it.text().trim() }.filter { it.isNotBlank() }
+
+        return newMovieLoadResponse(
+            title,
+            url,
+            TvType.Movie,
+            url
+        ) {
+            this.posterUrl = poster
+            this.plot = description
+            this.year = year
+            this.score = Score.from10(rating)
+            this.tags = tags
         }
     }
 
-    private fun atob(s: String): String {
-        return String(Base64.decode(s, Base64.DEFAULT))
+    private fun decodeBase64(value: String): String {
+        return try {
+            val padded = value + "=".repeat((4 - value.length % 4) % 4)
+            String(Base64.decode(padded, Base64.DEFAULT), Charsets.UTF_8)
+        } catch (e: Exception) {
+            ""
+        }
     }
 
-    private fun rtt(s: String): String {
-        fun rot13Char(c: Char): Char {
-            return when (c) {
-                in 'a'..'z' -> ((c - 'a' + 13) % 26 + 'a'.code).toChar()
-                in 'A'..'Z' -> ((c - 'A' + 13) % 26 + 'A'.code).toChar()
+    private fun rot13(value: String): String {
+        return value.map { c ->
+            when (c) {
+                in 'a'..'m', in 'A'..'M' -> (c.code + 13).toChar()
+                in 'n'..'z', in 'N'..'Z' -> (c.code - 13).toChar()
                 else -> c
             }
-        }
-
-        return s.map { rot13Char(it) }.joinToString("")
+        }.joinToString("")
     }
 
-    private fun getVideoLinks(document: Document): List<Map<String, String>> {
-        val scriptElement = document.select("script").firstOrNull { it.data().isNotEmpty() }
-        val scriptContent = scriptElement?.data()?.trim() ?: return emptyList()
+    private fun extractScxUrls(html: String): List<String> {
 
-        val scxData         = Regex("scx = (.*?);").find(scriptContent)?.groupValues?.get(1) ?: return emptyList()
-        val scxMap: SCXData = jacksonObjectMapper().readValue(scxData)
-        val keys             = listOf("atom", "advid", "advidprox", "proton", "fast", "fastly", "tr", "en")
+        val pattern = Pattern.compile(
+            """var\s+scx\s*=\s*(\{.+?\});""",
+            Pattern.DOTALL
+        )
 
-        val linkList = mutableListOf<Map<String, String>>()
+        val matcher = pattern.matcher(html)
+        if (!matcher.find()) return emptyList()
 
-        for (key in keys) {
-            val t = when (key) {
-                "atom"      -> scxMap.atom?.sx?.t
-                "advid"     -> scxMap.advid?.sx?.t
-                "advidprox" -> scxMap.advidprox?.sx?.t
-                "proton"    -> scxMap.proton?.sx?.t
-                "fast"      -> scxMap.fast?.sx?.t
-                "fastly"    -> scxMap.fastly?.sx?.t
-                "tr"        -> scxMap.tr?.sx?.t
-                "en"        -> scxMap.en?.sx?.t
-                else        -> null
+        val json = matcher.group(1) ?: return emptyList()
+
+        val tokenPattern = Pattern.compile(
+            """"([a-zA-Z0-9+/=_-]{10,})""""
+        )
+
+        val tokenMatcher = tokenPattern.matcher(json)
+        val urls = mutableListOf<String>()
+
+        while (tokenMatcher.find()) {
+            val token = tokenMatcher.group(1) ?: continue
+            val decoded = decodeBase64(rot13(token))
+
+            if (decoded.startsWith("http://") ||
+                decoded.startsWith("https://")) {
+                urls.add(decoded)
+            } else if (decoded.startsWith("//")) {
+                urls.add("https:$decoded")
+            }
+        }
+
+        return urls.distinct()
+    }
+
+    private fun decryptRapidvid(token: String): String {
+
+        return try {
+            val reversed = token.reversed()
+            val padded = reversed +
+                "=".repeat((4 - reversed.length % 4) % 4)
+
+            val bytes = Base64.decode(padded, Base64.DEFAULT)
+            val decoded = String(bytes, Charsets.ISO_8859_1)
+
+            val key = "K9L"
+            val result = StringBuilder()
+
+            for (i in decoded.indices) {
+                val shift = key[i % 3].code % 5 + 1
+                result.append((decoded[i].code - shift).toChar())
             }
 
-            when (t) {
-                is List<*> -> {
-                    val links = t.filterIsInstance<String>().map { link -> atob(rtt(link)) }
-                    linkList.add(mapOf(key to links.joinToString(",")))
-                }
-                is Map<*, *> -> {
-                    val links = t.mapValues { (_, value) ->
-                        if (value is String) atob(rtt(value)) else ""
+            decodeBase64(result.toString())
+
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private suspend fun resolveRapidvid(
+        url: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+
+        return try {
+            val html = app.get(
+                url,
+                headers = mapOf(
+                    "User-Agent" to userAgent,
+                    "Referer" to "$mainUrl/"
+                )
+            ).text
+
+            var found = false
+
+            val p8Pattern = Regex(
+                """window\._p8\s*=\s*['"]([^'"]+)['"]"""
+            )
+
+            val p8Token = p8Pattern.find(html)?.groupValues?.get(1)
+
+            if (!p8Token.isNullOrBlank()) {
+
+                val json = decryptRapidvid(p8Token)
+
+                if (json.isNotBlank()) {
+                    val payload = try {
+                        mapper.readValue<RapidPayload>(json)
+                    } catch (e: Exception) {
+                        null
                     }
-                    val safeLinks = links.mapKeys { (key, _) ->
-                        key?.toString() ?: "Unknown"
+
+                    val streams = listOfNotNull(
+                        payload?.cm,
+                        payload?.tm
+                    ).distinct()
+
+                    for ((index, stream) in streams.withIndex()) {
+                        if (stream.startsWith("http")) {
+                            callback(
+                                newExtractorLink(
+                                    source = "RapidVid",
+                                    name = if (index == 0)
+                                        "RapidVid"
+                                    else
+                                        "RapidVid Alternatif",
+                                    url = stream,
+                                    type = ExtractorLinkType.M3U8
+                                ) {
+                                    this.referer = "https://rapidvid.org/"
+                                    this.headers = mapOf(
+                                        "Referer" to "https://rapidvid.org/",
+                                        "User-Agent" to userAgent
+                                    )
+                                }
+                            )
+                            found = true
+                        }
                     }
-                    linkList.add(safeLinks)
+                }
+            }
+
+            if (!found) {
+                val legacyPattern = Regex(
+                    """"?file"?\s*:\s*av\(['"]([^'"]+)['"]\)"""
+                )
+
+                val token = legacyPattern.find(html)
+                    ?.groupValues?.get(1)
+
+                if (!token.isNullOrBlank()) {
+                    val stream = decryptRapidvid(token)
+
+                    if (stream.startsWith("http")) {
+                        callback(
+                            newExtractorLink(
+                                source = "RapidVid",
+                                name = "RapidVid",
+                                url = stream,
+                                type = ExtractorLinkType.M3U8
+                            ) {
+                                this.referer = "https://rapidvid.org/"
+                                this.headers = mapOf(
+                                    "Referer" to "https://rapidvid.org/",
+                                    "User-Agent" to userAgent
+                                )
+                            }
+                        )
+                        found = true
+                    }
+                }
+            }
+
+            val tracksPattern = Regex(
+                """jwSetup\.tracks\s*=\s*(\[.+?\]);""",
+                RegexOption.DOT_MATCHES_ALL
+            )
+
+            val tracks = tracksPattern.find(html)?.groupValues?.get(1)
+
+            if (tracks != null) {
+                val trackPattern = Regex(
+                    """"file"\s*:\s*"([^"]+)"[^}]+?"label"\s*:\s*"([^"]+)""""
+                )
+
+                for (match in trackPattern.findAll(tracks)) {
+                    val file = match.groupValues[1].replace("\\/", "/")
+                    val label = match.groupValues[2]
+
+                    subtitleCallback(
+                        SubtitleFile(lang = label, url = file)
+                    )
+                }
+            }
+
+            found
+
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+
+        val html = app.get(
+            data,
+            headers = mapOf("User-Agent" to userAgent)
+        ).text
+
+        val document = Jsoup.parse(html, data)
+        val candidates = mutableListOf<String>()
+
+        for (iframe in document.select("iframe")) {
+            val src = iframe.attr("data-src")
+                .ifBlank { iframe.attr("src") }
+
+            if (src.isNotBlank() &&
+                !src.contains("youtube.com") &&
+                !src.contains("youtu.be")) {
+                fixUrlNull(src)?.let { candidates.add(it) }
+            }
+        }
+
+        candidates.addAll(extractScxUrls(html))
+
+        var found = false
+
+        for (candidate in candidates.distinct()) {
+
+            if (candidate.contains("rapidvid.org") ||
+                candidate.contains("/vx/")) {
+
+                if (resolveRapidvid(
+                    candidate,
+                    subtitleCallback,
+                    callback
+                )) {
+                    found = true
+                }
+
+            } else {
+                try {
+                    loadExtractor(
+                        candidate,
+                        data,
+                        subtitleCallback
+                    ) { link ->
+                        found = true
+                        callback(link)
+                    }
+                } catch (e: Exception) {
+                    // Diğer oynatıcıları denemeye devam et.
                 }
             }
         }
 
-        return linkList
+        return found
     }
-
-    override suspend fun loadLinks(data: String, isCasting: Boolean, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit): Boolean {
-        Log.d("FHD", "data » $data")
-        val document    = app.get(data).document
-        val videoLinks = getVideoLinks(document)
-        Log.d("FHD", "videoLinks » $videoLinks")
-        if (videoLinks.isEmpty()) return false
-
-
-        for (videoMap in videoLinks) {
-            for ((key, value) in videoMap) {
-                val videoUrl = fixUrlNull(value) ?: continue
-                if (videoUrl.contains("turbo.imgz.me")) {
-                    loadExtractor("${key}||${videoUrl}", "${mainUrl}/", subtitleCallback, callback)
-                } else {
-                    loadExtractor(videoUrl, "${mainUrl}/", subtitleCallback, callback)
-                }
-            }
-        }
-
-        return true
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    data class SCXData(
-        @JsonProperty("atom")      val atom: AtomData?      = null,
-        @JsonProperty("advid")     val advid: AtomData?     = null,
-        @JsonProperty("advidprox") val advidprox: AtomData? = null,
-        @JsonProperty("proton")    val proton: AtomData?    = null,
-        @JsonProperty("fast")      val fast: AtomData?      = null,
-        @JsonProperty("fastly")    val fastly: AtomData?    = null,
-        @JsonProperty("tr")        val tr: AtomData?        = null,
-        @JsonProperty("en")        val en: AtomData?        = null,
-    )
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    data class AtomData(
-        @JsonProperty("sx") var sx: SXData
-    )
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    data class SXData(
-        @JsonProperty("t") var t: Any
-    )
-                                    }
+}
