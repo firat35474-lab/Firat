@@ -1,4 +1,4 @@
-version = 3
+version = 4
 
 cloudstream {
   description = "TMDB üzerinden Türkçe film bilgileri ve fragmanları"
