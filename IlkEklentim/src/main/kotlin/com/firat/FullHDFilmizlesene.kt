@@ -7,7 +7,6 @@ import com.fasterxml.jackson.module.kotlin.readValue
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.Jsoup
 import java.util.regex.Pattern
@@ -41,13 +40,13 @@ class FullHDFilmizlesene : MainAPI() {
     private val mapper = jacksonObjectMapper()
 
     override val mainPage = mainPageOf(
-        "${mainUrl}/" to "Son Eklenen Filmler",
-        "${mainUrl}/en-cok-izlenen-filmler/" to "En Çok İzlenen Filmler",
-        "${mainUrl}/filmizle/turkce-dublaj-filmler-1/" to "Türkçe Dublaj",
-        "${mainUrl}/filmizle/turkce-altyazili-filmler-1/" to "Türkçe Altyazılı",
-        "${mainUrl}/filmizle/aksiyon-filmleri/" to "Aksiyon",
-        "${mainUrl}/filmizle/korku-filmleri/" to "Korku",
-        "${mainUrl}/filmizle/komedi-filmleri/" to "Komedi"
+        "$mainUrl/" to "Son Eklenen Filmler",
+        "$mainUrl/en-cok-izlenen-filmler/" to "En Çok İzlenen Filmler",
+        "$mainUrl/filmizle/turkce-dublaj-filmler-1/" to "Türkçe Dublaj",
+        "$mainUrl/filmizle/turkce-altyazili-filmler-1/" to "Türkçe Altyazılı",
+        "$mainUrl/filmizle/aksiyon-filmleri/" to "Aksiyon",
+        "$mainUrl/filmizle/korku-filmleri/" to "Korku",
+        "$mainUrl/filmizle/komedi-filmleri/" to "Komedi"
     )
 
     override suspend fun getMainPage(
@@ -361,9 +360,9 @@ class FullHDFilmizlesene : MainAPI() {
                                     url = stream,
                                     type = ExtractorLinkType.M3U8
                                 ) {
-                                    this.referer = "https://rapidvid.org/"
+                                    this.referer = url
                                     this.headers = mapOf(
-                                        "Referer" to "https://rapidvid.org/",
+                                        "Referer" to url,
                                         "User-Agent" to userAgent
                                     )
                                 }
@@ -393,9 +392,9 @@ class FullHDFilmizlesene : MainAPI() {
                                 url = stream,
                                 type = ExtractorLinkType.M3U8
                             ) {
-                                this.referer = "https://rapidvid.org/"
+                                this.referer = url
                                 this.headers = mapOf(
-                                    "Referer" to "https://rapidvid.org/",
+                                    "Referer" to url,
                                     "User-Agent" to userAgent
                                 )
                             }
@@ -466,7 +465,8 @@ class FullHDFilmizlesene : MainAPI() {
 
         for (candidate in candidates.distinct()) {
 
-            if (candidate.contains("rapidvid.org") ||
+            if (candidate.contains("rapidvid.net") ||
+                candidate.contains("rapidvid.org") ||
                 candidate.contains("/vx/")) {
 
                 if (resolveRapidvid(
